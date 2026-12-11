@@ -2,18 +2,14 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="container mt-4">
-    <h2>Weekly Report Submission</h2>
-    <p>Upload your weekly OJT accomplishment report in PDF format.</p>
-
-    {% if messages %}
-        {% for message in messages %}
-            <div class="alert alert-info">{{ message }}</div>
-        {% endfor %}
-    {% endif %}
+<section class="page-heading">
+    <p class="eyebrow mb-1">STUDENT TRAINEE</p>
+    <h1 class="h2 mb-1">Weekly Reports</h1>
+    <p class="mb-0">Upload your weekly OJT accomplishment report in PDF format.</p>
+</section>
 
     <div class="card p-4 mb-4">
-        <form method="POST" enctype="multipart/form-data">
+        <form method="POST" enctype="multipart/form-data" data-validate novalidate>
             {% csrf_token %}
 
             {{ form.as_p }}
@@ -34,6 +30,7 @@
                     <th>Week End</th>
                     <th>Report</th>
                     <th>Status</th>
+                    <th>Faculty Feedback</th>
                     <th>Submitted At</th>
                 </tr>
             </thead>
@@ -44,19 +41,20 @@
                     <td>{{ report.week_end }}</td>
                     <td>
                         {% if report.report_file %}
-                            <a href="{{ report.report_file.url }}" target="_blank">
-                                View PDF
+                            <a href="{% url 'download_weekly_report' report.id %}">
+                                Download PDF
                             </a>
                         {% else %}
                             No file
                         {% endif %}
                     </td>
                     <td>{{ report.status }}</td>
+                    <td>{{ report.faculty_feedback|default:"-" }}</td>
                     <td>{{ report.submitted_at }}</td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="5" class="text-center">
+                    <td colspan="6" class="text-center">
                         No reports submitted yet.
                     </td>
                 </tr>
@@ -64,5 +62,4 @@
             </tbody>
         </table>
     </div>
-</div>
 {% endblock %}

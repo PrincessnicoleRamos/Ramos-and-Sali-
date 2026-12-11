@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Daily Log Reviews | OJT Manager{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow mb-1">FACULTY ADVISOR</p>
+    <h1 class="h2 mb-1">Daily Log Reviews</h1>
+    <p class="text-secondary mb-0">Approve recorded hours so they count toward a student's OJT completion.</p>
+</section>
+
+<div class="row g-3">
+    {% for log in logs %}
+        <div class="col-12">
+            <article class="metric-card" id="daily-log-{{ log.id }}">
+                <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                    <div>
+                        <h2 class="h5 mb-1">{{ log.internship.student.user.get_full_name|default:log.internship.student.user.username }}</h2>
+                        <p class="small text-secondary mb-0">{{ log.internship.student.student_id }} · {{ log.date }} · {{ log.hours_worked }} hours</p>
+                    </div>
+                    <span class="badge align-self-start {% if log.status == 'Approved' %}text-bg-success{% elif log.status == 'Pending' %}text-bg-warning{% else %}text-bg-secondary{% endif %} log-status">{{ log.status }}</span>
+                </div>
+                <p class="mb-2"><strong>Tasks:</strong> {{ log.tasks_completed }}</p>
+                {% if log.challenges %}<p class="mb-2"><strong>Challenges:</strong> {{ log.challenges }}</p>{% endif %}
+                {% if log.learnings %}<p class="mb-3"><strong>Learnings:</strong> {{ log.learnings }}</p>{% endif %}
+                <form class="review-form row g-2 align-items-end" data-review-url="{% url 'faculty_review_daily_log' log.id %}" data-validate novalidate>
+                    {% csrf_token %}
+                    <div class="col-12 col-sm-3">
+                        <label class="form-label" for="status-{{ log.id }}">Decision</label>
+                        <select class="form-select" name="status" id="status-{{ log.id }}" required>
+                            <option value="Approved" {% if log.status == 'Approved' %}selected{% endif %}>Approve hours</option>
+                            <option value="Revision" {% if log.status == 'Revision' %}selected{% endif %}>Request revision</option>
+                            <option value="Rejected" {% if log.status == 'Rejected' %}selected{% endif %}>Reject</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm">
+                        <label class="form-label" for="feedback-{{ log.id }}">Feedback</label>
+                        <input class="form-control" id="feedback-{{ log.id }}" name="faculty_feedback" maxlength="2000" value="{{ log.faculty_feedback }}">
+                    </div>
+                    <div class="col-12 col-sm-auto">
+                        <button class="btn btn-primary" type="submit">Save review</button>
+                    </div>
+                    <div class="col-12"><p class="review-message small mb-0" role="status"></p></div>
+                </form>
+            </article>
+        </div>
+    {% empty %}
+        <div class="col-12"><div class="metric-card text-secondary">No daily logs from your assigned students yet.</div></div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/faculty-reviews.js' %}" defer></script>
+{% endblock %}

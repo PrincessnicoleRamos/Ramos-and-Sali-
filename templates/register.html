@@ -1,50 +1,106 @@
-
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Student Registration | OJT Manager</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create a student account | OJT Manager</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{% static 'css/app.css' %}?v=20261211" rel="stylesheet">
+    <link href="{% static 'css/auth.css' %}" rel="stylesheet">
 </head>
-<body class="bg-light">
+<body class="auth-page">
+<main class="auth-shell auth-shell-wide">
+    <a class="auth-brand" href="{% url 'login' %}" aria-label="OJT Manager home">
+        OJT <span>Manager</span>
+    </a>
 
-<div class="container py-5">
-    <div class="card shadow p-4 mx-auto" style="max-width: 650px;">
-        <h3 class="text-center">Student Registration</h3>
-        <p class="text-center text-muted">Create your OJT Manager account</p>
+    <section class="auth-card" aria-labelledby="register-title">
+        <div class="auth-card-topline">
+            <span class="auth-eyebrow">STUDENT REGISTRATION</span>
+            <span class="auth-topline-link">Already have an account? <a href="{% url 'login' %}">Sign in</a></span>
+        </div>
 
-        <form method="POST">
+        <h1 id="register-title" class="auth-title">Create an account</h1>
+        <p class="auth-subtitle">Set up your student profile to start tracking your OJT.</p>
+
+        <div class="auth-steps" aria-label="Registration progress">
+            <div class="auth-step-indicator" data-step-indicator="1">
+                <span class="auth-step-number">1</span>
+                <span class="auth-step-label">Your details</span>
+            </div>
+            <span class="auth-step-connector" aria-hidden="true"></span>
+            <div class="auth-step-indicator" data-step-indicator="2">
+                <span class="auth-step-number">2</span>
+                <span class="auth-step-label">Password</span>
+            </div>
+        </div>
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <form
+            method="POST"
+            data-validate
+            data-registration-form
+            data-initial-step="{{ registration_step }}"
+            novalidate>
             {% csrf_token %}
 
-            {% for field in form %}
-                <div class="mb-3">
-                    <label class="form-label">{{ field.label }}</label>
-                    {{ field }}
+            <div class="row g-3 auth-step-panel" data-auth-step="1">
+                {% for field in form %}
+                    {% if field.name != "password1" and field.name != "password2" %}
+                        <div class="{% if field.name == 'email' or field.name == 'username' or field.name == 'section' %}col-12{% else %}col-md-6{% endif %}">
+                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endfor %}
 
-                    {% for error in field.errors %}
-                        <div class="text-danger small">{{ error }}</div>
-                    {% endfor %}
+                <div class="col-12 pt-2">
+                    <button type="button" class="btn btn-primary auth-submit" data-step-next>
+                        Next
+                    </button>
                 </div>
-            {% endfor %}
+            </div>
 
-            {% if form.non_field_errors %}
-                <div class="alert alert-danger">
-                    {{ form.non_field_errors }}
+            <div class="row g-3 auth-step-panel" data-auth-step="2">
+                {% for field in form %}
+                    {% if field.name == "password1" or field.name == "password2" %}
+                        <div class="col-12">
+                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+
+                <div class="col-12">
+                    <p class="auth-hint mb-0">Use at least 8 characters and avoid a password that's easy to guess.</p>
                 </div>
-            {% endif %}
-
-            <button type="submit" class="btn btn-primary w-100">
-                Create Account
-            </button>
+                <div class="col-12 d-flex flex-column flex-sm-row gap-2 pt-2 auth-step-actions">
+                    <button type="button" class="btn btn-outline-secondary auth-back" data-step-back>
+                        Back
+                    </button>
+                    <button type="submit" class="btn btn-primary auth-submit">
+                        Create account
+                    </button>
+                </div>
+            </div>
         </form>
 
-        <p class="text-center mt-3 mb-0">
-            Already registered?
-            <a href="{% url 'login' %}">Login here</a>
+        <p class="auth-footer">
+            Registration is for students. Faculty accounts are provided by your OJT administrator.
         </p>
-    </div>
-</div>
-
+    </section>
+</main>
+<script src="{% static 'js/form-validation.js' %}" defer></script>
+<script src="{% static 'js/register-steps.js' %}" defer></script>
 </body>
 </html>

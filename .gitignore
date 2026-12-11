@@ -1,7 +1,10 @@
 # Python
 venv/
+node_modules/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.coverage
 
 # Django
 *.log

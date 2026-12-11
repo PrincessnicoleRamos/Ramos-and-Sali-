@@ -2,15 +2,11 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="container mt-4">
-    <h2>OJT Attendance</h2>
-    <p>Record your daily internship attendance.</p>
-
-    {% if messages %}
-        {% for message in messages %}
-            <div class="alert alert-info">{{ message }}</div>
-        {% endfor %}
-    {% endif %}
+<section class="page-heading">
+    <p class="eyebrow mb-1">STUDENT TRAINEE</p>
+    <h1 class="h2 mb-1">OJT Attendance</h1>
+    <p class="mb-0">Record your daily internship attendance.</p>
+</section>
 
     <div class="card p-4 mb-4">
         <h5>Today's Attendance</h5>
@@ -26,7 +22,7 @@
             {{ record.time_out|default:"Not recorded" }}
         </p>
 
-        <form method="POST">
+        <form method="POST" data-validate novalidate>
             {% csrf_token %}
             <button type="submit" name="action" value="time_in"
                     class="btn btn-success"
@@ -77,5 +73,4 @@
             </table>
         </div>
     </div>
-</div>
 {% endblock %}

@@ -1,139 +1,98 @@
-
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Faculty Dashboard{% endblock %}
+{% block title %}Faculty Dashboard | OJT Manager{% endblock %}
 
 {% block content %}
-<div class="container mt-4">
-
-    <h2 class="mb-2">Faculty Dashboard</h2>
-    <p class="text-muted">Monitor your assigned OJT students and submissions.</p>
-
-    <!-- Dashboard Summary -->
-    <div class="row g-3 mb-4">
-
-        <div class="col-md-4">
-            <div class="card shadow-sm">
-                <div class="card-body">
-                    <h6 class="text-muted">Total Students</h6>
-                    <h2>{{ total_students }}</h2>
-                </div>
-            </div>
+<section class="page-heading">
+    <p class="eyebrow mb-1">FACULTY ADVISOR</p>
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+        <div>
+            <h1 class="h2 mb-1">OJT Overview</h1>
+            <p class="text-secondary mb-0">Monitor assigned students, progress, and pending reviews.</p>
         </div>
-
-        <div class="col-md-4">
-            <div class="card shadow-sm">
-                <div class="card-body">
-                    <h6 class="text-muted">Pending Weekly Reports</h6>
-                    <h2>{{ pending_reports }}</h2>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-4">
-            <div class="card shadow-sm">
-                <div class="card-body">
-                    <h6 class="text-muted">Pending Milestone Submissions</h6>
-                    <h2>{{ pending_submissions }}</h2>
-                </div>
-            </div>
-        </div>
-
+        <a class="btn btn-outline-primary" href="{% url 'faculty_export_hours' %}">Download hours CSV</a>
     </div>
+</section>
 
-    <!-- Assigned Students -->
-    <div class="card shadow-sm">
-        <div class="card-header">
-            <h5 class="mb-0">Assigned OJT Students</h5>
-        </div>
-
-        <div class="card-body">
-
-            {% if internships %}
-                <div class="table-responsive">
-                    <table class="table table-bordered table-hover">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Student ID</th>
-                                <th>Student Name</th>
-                                <th>Company</th>
-                                <th>Required Hours</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            {% for internship in internships %}
-                                <tr>
-                                    <td>{{ internship.student.student_id }}</td>
-                                    <td>
-                                        {{ internship.student.user.get_full_name|default:internship.student.user.username }}
-                                    </td>
-                                    <td>{{ internship.company_name }}</td>
-                                    <td>{{ internship.required_hours }}</td>
-                                    <td>{{ internship.status }}</td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <p class="text-muted mb-0">
-                    No students have been assigned to you yet.
-                </p>
-            {% endif %}
-
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="metric-card h-100">
+            <p class="text-secondary mb-1">Assigned students</p>
+            <p class="display-6 fw-semibold mb-0" id="student-count">{{ total_students }}</p>
         </div>
     </div>
+    <div class="col-6 col-md-4">
+        <div class="metric-card h-100">
+            <p class="text-secondary mb-1">Pending reports</p>
+            <p class="display-6 fw-semibold mb-0">{{ pending_reports }}</p>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="metric-card h-100">
+            <p class="text-secondary mb-1">Pending milestones</p>
+            <p class="display-6 fw-semibold mb-0">{{ pending_submissions }}</p>
+        </div>
+    </div>
+</div>
 
+<div class="row g-3">
+    <div class="col-12 col-lg-8">
+        <section class="metric-card h-100" aria-labelledby="student-list-heading">
+            <div class="d-flex justify-content-between flex-wrap gap-3 align-items-start mb-3">
+                <div>
+                    <h2 class="h5 mb-1" id="student-list-heading">Assigned students</h2>
+                    <p class="small text-secondary mb-0">At risk means an active internship is below 50% completion.</p>
+                </div>
+                <div class="d-flex flex-column flex-sm-row gap-2">
+                    <label class="visually-hidden" for="student-search">Search students</label>
+                    <input class="form-control" id="student-search" type="search" placeholder="Search students">
+                    <label class="visually-hidden" for="risk-filter">Filter by risk</label>
+                    <select class="form-select" id="risk-filter">
+                        <option value="all">All students</option>
+                        <option value="at_risk">At risk</option>
+                        <option value="on_track">On track</option>
+                    </select>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Student</th>
+                            <th scope="col">Company</th>
+                            <th scope="col">Approved hours</th>
+                            <th scope="col">Progress</th>
+                            <th scope="col">Risk</th>
+                        </tr>
+                    </thead>
+                    <tbody id="student-table-body">
+                        <tr><td colspan="5" class="text-secondary">Loading assigned students…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p id="student-list-error" class="text-danger small mb-0" role="status"></p>
+        </section>
+    </div>
+    <div class="col-12 col-lg-4">
+        <section class="metric-card h-100">
+            <h2 class="h5">Risk overview</h2>
+            <div class="chart-wrap">
+                <canvas id="risk-chart" aria-label="Assigned students by risk status" role="img"></canvas>
+            </div>
+            <div class="d-grid gap-2 mt-3">
+                <a class="btn btn-outline-primary" href="{% url 'faculty_daily_logs' %}">Review daily logs</a>
+                <a class="btn btn-outline-primary" href="{% url 'faculty_milestone_submissions' %}">Grade milestone submissions</a>
+            </div>
+        </section>
+    </div>
 </div>
 {% endblock %}
 
-
-@login_required
-def faculty_weekly_reports(request):
-    try:
-        faculty = FacultyProfile.objects.get(user=request.user)
-    except FacultyProfile.DoesNotExist:
-        messages.error(request, "Faculty profile not found.")
-        return redirect("home")
-
-    reports = WeeklyReport.objects.filter(
-        internship__faculty_supervisor=faculty
-    ).select_related(
-        "internship__student__user"
-    ).order_by("-submitted_at")
-
-    if request.method == "POST":
-        report_id = request.POST.get("report_id")
-
-        report = reports.filter(id=report_id).first()
-
-        if not report:
-            messages.error(request, "Weekly report not found.")
-            return redirect("faculty_weekly_reports")
-
-        status = request.POST.get("status")
-        feedback = request.POST.get("faculty_feedback", "").strip()
-
-        allowed_statuses = [
-            WeeklyReport.Status.APPROVED,
-            WeeklyReport.Status.REVISION,
-            WeeklyReport.Status.REJECTED,
-        ]
-
-        if status not in allowed_statuses:
-            messages.error(request, "Invalid review status.")
-            return redirect("faculty_weekly_reports")
-
-        report.status = status
-        report.faculty_feedback = feedback
-        report.reviewed_by = faculty
-        report.save()
-
-        messages.success(request, "Weekly report reviewed successfully.")
-        return redirect("faculty_weekly_reports")
-
-    return render(request, "faculty_weekly_reports.html", {
-        "reports": reports,
-    })
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+    window.facultyStudentsUrl = "{% url 'faculty_students_api' %}";
+</script>
+<script src="{% static 'js/faculty-dashboard.js' %}" defer></script>
+{% endblock %}

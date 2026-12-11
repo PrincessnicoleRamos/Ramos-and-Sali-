@@ -2,18 +2,11 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="container mt-4">
-
-    <h2>Milestone Submissions</h2>
-    <p>View your assigned OJT milestones and submit your requirements.</p>
-
-    {% if messages %}
-        {% for message in messages %}
-            <div class="alert alert-info">
-                {{ message }}
-            </div>
-        {% endfor %}
-    {% endif %}
+<section class="page-heading">
+    <p class="eyebrow mb-1">STUDENT TRAINEE</p>
+    <h1 class="h2 mb-1">Milestone Submissions</h1>
+    <p class="mb-0">View your assigned OJT milestones and submit your requirements.</p>
+</section>
 
     <div class="card p-4 mb-4">
         <h4>Assigned Milestones</h4>
@@ -27,7 +20,7 @@
                     {{ milestone.due_date }}
                 </p>
 
-                <form method="POST" enctype="multipart/form-data">
+                <form method="POST" enctype="multipart/form-data" data-validate novalidate>
                     {% csrf_token %}
 
                     <input
@@ -76,8 +69,8 @@
                         <td>{{ submission.milestone.title }}</td>
                         <td>
                             {% if submission.submission_file %}
-                                <a href="{{ submission.submission_file.url }}" target="_blank">
-                                    View File
+                                <a href="{% url 'download_milestone_submission' submission.id %}">
+                                    Download PDF
                                 </a>
                             {% else %}
                                 No file
@@ -108,5 +101,4 @@
         </div>
     </div>
 
-</div>
 {% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Milestone Reviews | OJT Manager{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow mb-1">FACULTY ADVISOR</p>
+    <h1 class="h2 mb-1">Milestone Reviews</h1>
+    <p class="text-secondary mb-0">Review submitted milestone files and record a score and feedback.</p>
+</section>
+
+<div class="row g-3">
+    {% for submission in submissions %}
+        <div class="col-12">
+            <article class="metric-card" id="milestone-{{ submission.id }}">
+                <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                    <div>
+                        <h2 class="h5 mb-1">{{ submission.milestone.title }}</h2>
+                        <p class="small text-secondary mb-0">{{ submission.milestone.internship.student.user.get_full_name|default:submission.milestone.internship.student.user.username }} · {{ submission.milestone.internship.student.student_id }} · Submitted {{ submission.submitted_at|date:"M d, Y H:i" }}</p>
+                    </div>
+                    <span class="badge text-bg-light review-status">{{ submission.status }}</span>
+                </div>
+                <p>{{ submission.milestone.description }}</p>
+                {% if submission.submission_file %}
+                    <a class="btn btn-outline-primary btn-sm mb-3" href="{% url 'download_milestone_submission' submission.id %}">Download submitted PDF</a>
+                {% endif %}
+                <form class="milestone-review-form row g-2 align-items-end" data-review-url="{% url 'faculty_review_milestone_submission' submission.id %}" data-validate novalidate>
+                    {% csrf_token %}
+                    <div class="col-12 col-sm-3">
+                        <label class="form-label" for="milestone-status-{{ submission.id }}">Decision</label>
+                        <select class="form-select" name="status" id="milestone-status-{{ submission.id }}" required>
+                            <option value="Approved" {% if submission.status == 'Approved' %}selected{% endif %}>Approve</option>
+                            <option value="Revision" {% if submission.status == 'Revision' %}selected{% endif %}>Request revision</option>
+                            <option value="Rejected" {% if submission.status == 'Rejected' %}selected{% endif %}>Reject</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-2">
+                        <label class="form-label" for="score-{{ submission.id }}">Score (0-100)</label>
+                        <input class="form-control" id="score-{{ submission.id }}" name="score" type="number" min="0" max="100" step="0.01" value="{{ submission.score|default_if_none:'' }}">
+                    </div>
+                    <div class="col-12 col-sm">
+                        <label class="form-label" for="milestone-feedback-{{ submission.id }}">Feedback</label>
+                        <input class="form-control" id="milestone-feedback-{{ submission.id }}" name="faculty_feedback" maxlength="2000" value="{{ submission.faculty_feedback }}">
+                    </div>
+                    <div class="col-12 col-sm-auto">
+                        <button class="btn btn-primary" type="submit">Save review</button>
+                    </div>
+                    <div class="col-12"><p class="review-message small mb-0" role="status"></p></div>
+                </form>
+            </article>
+        </div>
+    {% empty %}
+        <div class="col-12"><div class="metric-card text-secondary">No milestone submissions from your assigned students yet.</div></div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/faculty-reviews.js' %}" defer></script>
+{% endblock %}

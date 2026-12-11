@@ -9,6 +9,7 @@ from .models import (
     WeeklyReport,
     Milestone,
     MilestoneSubmission,
+    AuditLog,
 )
 
 
@@ -39,8 +40,8 @@ class AttendanceRecordAdmin(admin.ModelAdmin):
 
 @admin.register(DailyLog)
 class DailyLogAdmin(admin.ModelAdmin):
-    list_display = ("internship", "date", "hours_worked")
-    list_filter = ("date",)
+    list_display = ("internship", "date", "hours_worked", "status", "reviewed_by")
+    list_filter = ("status", "date")
 
 
 @admin.register(WeeklyReport)
@@ -58,3 +59,23 @@ class MilestoneAdmin(admin.ModelAdmin):
 class MilestoneSubmissionAdmin(admin.ModelAdmin):
     list_display = ("milestone", "submitted_at", "status", "score")
     list_filter = ("status",)
+
+
+@admin.register(AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "user", "ip_address", "action", "target")
+    list_filter = ("action", "created_at")
+    search_fields = ("user__username", "ip_address", "target")
+    readonly_fields = ("user", "ip_address", "action", "target", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return False

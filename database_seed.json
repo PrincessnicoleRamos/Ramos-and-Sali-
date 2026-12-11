@@ -1,0 +1,112 @@
+[
+  {
+    "model": "auth.user",
+    "pk": 90001,
+    "fields": {
+      "password": "pbkdf2_sha256$1000000$8zdrF0BQmd4SIjPGPxyqxk$f+8zzZbtOyDMkIZihfM+Mu233QDcQZOXfQWenaDwPZo=",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "demo.student",
+      "first_name": "Demo",
+      "last_name": "Student",
+      "email": "demo.student@example.test",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2026-12-11T00:00:00Z",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "auth.user",
+    "pk": 90002,
+    "fields": {
+      "password": "pbkdf2_sha256$1000000$DBTYQYv2cP3t9zR8mO6xm9$ImxDpMx/MDJTseamSUa4sfHyyxmVIKyJ5CRdXFe13vU=",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "demo.faculty",
+      "first_name": "Demo",
+      "last_name": "Faculty",
+      "email": "demo.faculty@example.test",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2026-12-11T00:00:00Z",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "app.studentprofile",
+    "pk": 90001,
+    "fields": {
+      "user": 90001,
+      "student_id": "DEMO-2026",
+      "course": "BS Computer Science",
+      "year_level": 4,
+      "section": "4BSCS"
+    }
+  },
+  {
+    "model": "app.facultyprofile",
+    "pk": 90002,
+    "fields": {
+      "user": 90002,
+      "employee_id": "FAC-DEMO-01",
+      "department": "Computer Science"
+    }
+  },
+  {
+    "model": "app.internship",
+    "pk": 90003,
+    "fields": {
+      "student": 90001,
+      "faculty_supervisor": 90002,
+      "company_name": "Example Technology Co.",
+      "company_address": "Demo address",
+      "required_hours": "120.00",
+      "start_date": "2026-11-11",
+      "end_date": "2027-02-11",
+      "status": "Active"
+    }
+  },
+  {
+    "model": "app.dailylog",
+    "pk": 90004,
+    "fields": {
+      "internship": 90003,
+      "date": "2026-12-09",
+      "tasks_completed": "Completed onboarding and initial project tasks.",
+      "challenges": "",
+      "learnings": "Reviewed the team's development workflow.",
+      "hours_worked": "12.00",
+      "status": "Approved",
+      "faculty_feedback": "",
+      "reviewed_by": 90002
+    }
+  },
+  {
+    "model": "app.dailylog",
+    "pk": 90005,
+    "fields": {
+      "internship": 90003,
+      "date": "2026-12-10",
+      "tasks_completed": "Prepared a progress update for the supervisor.",
+      "challenges": "Waiting for access to a test environment.",
+      "learnings": "Practiced writing clear technical updates.",
+      "hours_worked": "6.00",
+      "status": "Pending",
+      "faculty_feedback": "",
+      "reviewed_by": null
+    }
+  },
+  {
+    "model": "app.milestone",
+    "pk": 90006,
+    "fields": {
+      "internship": 90003,
+      "title": "Demo progress report",
+      "description": "Submit a short PDF summary of OJT progress.",
+      "due_date": "2026-12-25"
+    }
+  }
+]

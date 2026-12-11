@@ -5,10 +5,13 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group
 from django.db import transaction
+from django.db.models import Q, Sum
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseForbidden, JsonResponse
 from django.utils import timezone
-from datetime import datetime
-from decimal import Decimal
-from django.views.decorators.http import require_POST
+import csv
+from datetime import datetime, timedelta
+from decimal import Decimal, InvalidOperation
+from django.views.decorators.http import require_GET, require_POST
 
 from .forms import (
     StudentRegistrationForm,
@@ -30,6 +33,7 @@ from .models import (
 
 
 def register_student(request):
+    registration_step = 1
     if request.method == "POST":
         form = StudentRegistrationForm(request.POST)
 
@@ -46,10 +50,16 @@ def register_student(request):
                 "Your student account has been created. You can now log in."
             )
             return redirect("login")
+        if "password1" in form.errors or "password2" in form.errors:
+            registration_step = 2
     else:
         form = StudentRegistrationForm()
 
-    return render(request, "register.html", {"form": form})
+    return render(
+        request,
+        "register.html",
+        {"form": form, "registration_step": registration_step},
+    )
 
 
 def user_login(request):
@@ -74,7 +84,70 @@ def user_login(request):
 
 @login_required
 def home(request):
-    return render(request, "dashboard.html")
+    student = StudentProfile.objects.filter(user=request.user).first()
+    if student is None and FacultyProfile.objects.filter(user=request.user).exists():
+        return redirect("faculty_dashboard")
+
+    internship = Internship.objects.filter(student=student).first() if student else None
+    approved_hours = Decimal("0")
+    required_hours = Decimal("0")
+    if internship:
+        approved_hours = internship.daily_logs.filter(
+            status=DailyLog.Status.APPROVED
+        ).aggregate(total=Sum("hours_worked"))["total"] or Decimal("0")
+        required_hours = internship.required_hours
+
+    progress = 0
+    if required_hours:
+        progress = min(100, round(float(approved_hours / required_hours * 100), 1))
+
+    return render(request, "dashboard.html", {
+        "internship": internship,
+        "approved_hours": approved_hours,
+        "required_hours": required_hours,
+        "progress_percent": progress,
+    })
+
+
+@login_required
+@require_GET
+def student_metrics_api(request):
+    student = StudentProfile.objects.filter(user=request.user).first()
+    if student is None:
+        return JsonResponse({"error": "Student profile not found."}, status=403)
+
+    internship = Internship.objects.filter(student=student).first()
+    today = timezone.localdate()
+    week_start = today - timedelta(days=6)
+    labels = [(week_start + timedelta(days=index)) for index in range(7)]
+    hours_by_day = {day: Decimal("0") for day in labels}
+
+    approved_hours = Decimal("0")
+    required_hours = Decimal("0")
+    if internship:
+        approved_hours = internship.daily_logs.filter(
+            status=DailyLog.Status.APPROVED
+        ).aggregate(total=Sum("hours_worked"))["total"] or Decimal("0")
+        required_hours = internship.required_hours
+        recent_logs = internship.daily_logs.filter(
+            status=DailyLog.Status.APPROVED,
+            date__gte=week_start,
+            date__lte=today,
+        ).values_list("date", "hours_worked")
+        for day, hours in recent_logs:
+            hours_by_day[day] += hours
+
+    progress = 0
+    if required_hours:
+        progress = min(100, round(float(approved_hours / required_hours * 100), 1))
+
+    return JsonResponse({
+        "approved_hours": float(approved_hours),
+        "required_hours": float(required_hours),
+        "progress_percent": progress,
+        "labels": [day.strftime("%a") for day in labels],
+        "daily_hours": [float(hours_by_day[day]) for day in labels],
+    })
 
 @login_required
 def faculty_dashboard(request):
@@ -106,6 +179,138 @@ def faculty_dashboard(request):
         "pending_reports": pending_reports,
         "pending_submissions": pending_submissions,
     })
+
+
+@login_required
+@require_GET
+def faculty_students_api(request):
+    faculty = FacultyProfile.objects.filter(user=request.user).first()
+    if faculty is None:
+        return JsonResponse({"error": "Faculty profile not found."}, status=403)
+
+    internships = Internship.objects.filter(
+        faculty_supervisor=faculty
+    ).select_related(
+        "student__user"
+    ).annotate(
+        approved_hours=Sum(
+            "daily_logs__hours_worked",
+            filter=Q(daily_logs__status=DailyLog.Status.APPROVED),
+        )
+    )
+
+    search = request.GET.get("q", "").strip().casefold()
+    risk_filter = request.GET.get("risk", "all")
+    students = []
+    at_risk_count = 0
+    on_track_count = 0
+
+    for internship in internships:
+        student = internship.student
+        approved_hours = internship.approved_hours or Decimal("0")
+        required_hours = internship.required_hours
+        progress = 0
+        if required_hours:
+            progress = min(100, round(float(approved_hours / required_hours * 100), 1))
+        at_risk = internship.status == Internship.Status.ACTIVE and progress < 50
+        risk = "At risk" if at_risk else "On track"
+        at_risk_count += int(at_risk)
+        on_track_count += int(not at_risk)
+
+        name = student.user.get_full_name() or student.user.username
+        if search and search not in " ".join(
+            (name, student.student_id, internship.company_name)
+        ).casefold():
+            continue
+        if risk_filter == "at_risk" and not at_risk:
+            continue
+        if risk_filter == "on_track" and at_risk:
+            continue
+
+        students.append({
+            "student_id": student.student_id,
+            "name": name,
+            "company": internship.company_name,
+            "internship_status": internship.status,
+            "approved_hours": float(approved_hours),
+            "required_hours": float(required_hours),
+            "progress_percent": progress,
+            "risk": risk,
+        })
+
+    return JsonResponse({
+        "students": students,
+        "summary": {
+            "at_risk": at_risk_count,
+            "on_track": on_track_count,
+        },
+    })
+
+
+def _csv_safe(value):
+    value = str(value)
+    if value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + value
+    return value
+
+
+@login_required
+@require_GET
+def faculty_export_hours(request):
+    faculty = FacultyProfile.objects.filter(user=request.user).first()
+    if faculty is None:
+        return HttpResponseForbidden("Faculty profile not found.")
+
+    internships = Internship.objects.filter(
+        faculty_supervisor=faculty
+    ).select_related(
+        "student__user"
+    ).annotate(
+        approved_hours=Sum(
+            "daily_logs__hours_worked",
+            filter=Q(daily_logs__status=DailyLog.Status.APPROVED),
+        )
+    )
+
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = (
+        f'attachment; filename="ojt-hours-{timezone.localdate():%Y%m%d}.csv"'
+    )
+    writer = csv.writer(response)
+    writer.writerow([
+        "Student ID",
+        "Student Name",
+        "Company",
+        "Internship Status",
+        "Approved Hours",
+        "Required Hours",
+        "Completion Percent",
+        "Risk Status",
+    ])
+    for internship in internships:
+        approved_hours = internship.approved_hours or Decimal("0")
+        required_hours = internship.required_hours
+        progress = 0
+        if required_hours:
+            progress = min(100, round(float(approved_hours / required_hours * 100), 1))
+        risk = (
+            "At risk"
+            if internship.status == Internship.Status.ACTIVE and progress < 50
+            else "On track"
+        )
+        student = internship.student
+        writer.writerow([
+            _csv_safe(student.student_id),
+            _csv_safe(student.user.get_full_name() or student.user.username),
+            _csv_safe(internship.company_name),
+            internship.status,
+            f"{approved_hours:.2f}",
+            f"{required_hours:.2f}",
+            f"{progress:.1f}",
+            risk,
+        ])
+    return response
+
 
 @require_POST
 @login_required
@@ -380,3 +585,178 @@ def faculty_weekly_reports(request):
     return render(request, "faculty_weekly_reports.html", {
         "reports": reports,
     })
+
+
+@login_required
+@require_GET
+def faculty_daily_logs(request):
+    faculty = FacultyProfile.objects.filter(user=request.user).first()
+    if faculty is None:
+        return JsonResponse({"error": "Faculty profile not found."}, status=403)
+
+    logs = DailyLog.objects.filter(
+        internship__faculty_supervisor=faculty
+    ).select_related(
+        "internship__student__user"
+    )
+    return render(request, "faculty_daily_logs.html", {"logs": logs})
+
+
+@login_required
+@require_POST
+def faculty_review_daily_log(request, log_id):
+    faculty = FacultyProfile.objects.filter(user=request.user).first()
+    if faculty is None:
+        return JsonResponse({"error": "Faculty profile not found."}, status=403)
+
+    log = DailyLog.objects.filter(
+        pk=log_id,
+        internship__faculty_supervisor=faculty,
+    ).first()
+    if log is None:
+        return JsonResponse({"error": "Daily log not found."}, status=404)
+
+    status = request.POST.get("status")
+    feedback = request.POST.get("faculty_feedback", "").strip()
+    allowed_statuses = {
+        DailyLog.Status.APPROVED,
+        DailyLog.Status.REVISION,
+        DailyLog.Status.REJECTED,
+    }
+    if status not in allowed_statuses:
+        return JsonResponse({"error": "Choose a valid review status."}, status=400)
+    if len(feedback) > 2000:
+        return JsonResponse({"error": "Feedback must be 2000 characters or fewer."}, status=400)
+
+    log.status = status
+    log.faculty_feedback = feedback
+    log.reviewed_by = faculty
+    log.save(update_fields=["status", "faculty_feedback", "reviewed_by"])
+    return JsonResponse({
+        "id": log.pk,
+        "status": log.status,
+        "faculty_feedback": log.faculty_feedback,
+    })
+
+
+@login_required
+@require_GET
+def faculty_milestone_submissions(request):
+    faculty = FacultyProfile.objects.filter(user=request.user).first()
+    if faculty is None:
+        return JsonResponse({"error": "Faculty profile not found."}, status=403)
+
+    submissions = MilestoneSubmission.objects.filter(
+        milestone__internship__faculty_supervisor=faculty
+    ).select_related(
+        "milestone",
+        "milestone__internship__student__user",
+    )
+    return render(request, "faculty_milestone_submissions.html", {
+        "submissions": submissions,
+    })
+
+
+@login_required
+@require_POST
+def faculty_review_milestone_submission(request, submission_id):
+    faculty = FacultyProfile.objects.filter(user=request.user).first()
+    if faculty is None:
+        return JsonResponse({"error": "Faculty profile not found."}, status=403)
+
+    submission = MilestoneSubmission.objects.filter(
+        pk=submission_id,
+        milestone__internship__faculty_supervisor=faculty,
+    ).first()
+    if submission is None:
+        return JsonResponse({"error": "Milestone submission not found."}, status=404)
+
+    status = request.POST.get("status")
+    feedback = request.POST.get("faculty_feedback", "").strip()
+    score_text = request.POST.get("score", "").strip()
+    allowed_statuses = {
+        MilestoneSubmission.Status.APPROVED,
+        MilestoneSubmission.Status.REVISION,
+        MilestoneSubmission.Status.REJECTED,
+    }
+    if status not in allowed_statuses:
+        return JsonResponse({"error": "Choose a valid review status."}, status=400)
+    if len(feedback) > 2000:
+        return JsonResponse({"error": "Feedback must be 2000 characters or fewer."}, status=400)
+
+    score = None
+    if score_text:
+        try:
+            score = Decimal(score_text)
+        except InvalidOperation:
+            return JsonResponse({"error": "Enter a valid score from 0 to 100."}, status=400)
+        if not score.is_finite() or not Decimal("0") <= score <= Decimal("100"):
+            return JsonResponse({"error": "Enter a valid score from 0 to 100."}, status=400)
+
+    submission.status = status
+    submission.score = score
+    submission.faculty_feedback = feedback
+    submission.reviewed_by = faculty
+    submission.save(update_fields=[
+        "status",
+        "score",
+        "faculty_feedback",
+        "reviewed_by",
+    ])
+    return JsonResponse({
+        "id": submission.pk,
+        "status": submission.status,
+        "score": str(submission.score) if submission.score is not None else "",
+        "faculty_feedback": submission.faculty_feedback,
+    })
+
+
+@login_required
+def download_weekly_report(request, report_id):
+    report = WeeklyReport.objects.select_related(
+        "internship__student__user"
+    ).filter(pk=report_id).first()
+    if report is None:
+        raise Http404("Report not found.")
+
+    owns_report = report.internship.student.user_id == request.user.pk
+    supervises_report = FacultyProfile.objects.filter(
+        user_id=request.user.pk,
+        supervised_internships=report.internship,
+    ).exists()
+    if not (request.user.is_superuser or owns_report or supervises_report):
+        return HttpResponseForbidden("You do not have permission to access this file.")
+    if not report.report_file:
+        raise Http404("Report file not found.")
+    try:
+        file_handle = report.report_file.open("rb")
+    except (FileNotFoundError, OSError) as exc:
+        raise Http404("Report file not found.") from exc
+    filename = report.report_file.name.rsplit("/", 1)[-1]
+    return FileResponse(file_handle, as_attachment=True, filename=filename, content_type="application/pdf")
+
+
+@login_required
+def download_milestone_submission(request, submission_id):
+    submission = MilestoneSubmission.objects.select_related(
+        "milestone__internship__student__user"
+    ).filter(pk=submission_id).first()
+    if submission is None:
+        raise Http404("Submission not found.")
+
+    internship = submission.milestone.internship
+    owns_submission = internship.student.user_id == request.user.pk
+    supervises_submission = FacultyProfile.objects.filter(
+        user_id=request.user.pk,
+        supervised_internships=internship,
+    ).exists()
+    if not (request.user.is_superuser or owns_submission or supervises_submission):
+        return HttpResponseForbidden("You do not have permission to access this file.")
+    if not submission.submission_file:
+        raise Http404("Submission file not found.")
+    try:
+        file_handle = submission.submission_file.open("rb")
+    except (FileNotFoundError, OSError) as exc:
+        raise Http404("Submission file not found.") from exc
+    filename = submission.submission_file.name.rsplit("/", 1)[-1]
+    return FileResponse(file_handle, as_attachment=True, filename=filename, content_type="application/pdf")

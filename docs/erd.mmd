@@ -1,0 +1,71 @@
+erDiagram
+    AUTH_USER ||--o| STUDENT_PROFILE : has
+    AUTH_USER ||--o| FACULTY_PROFILE : has
+    STUDENT_PROFILE ||--o| INTERNSHIP : participates_in
+    FACULTY_PROFILE o|--o{ INTERNSHIP : supervises
+    INTERNSHIP ||--o{ ATTENDANCE_RECORD : records
+    INTERNSHIP ||--o{ DAILY_LOG : documents
+    FACULTY_PROFILE o|--o{ DAILY_LOG : reviews
+    INTERNSHIP ||--o{ WEEKLY_REPORT : receives
+    FACULTY_PROFILE o|--o{ WEEKLY_REPORT : reviews
+    INTERNSHIP ||--o{ MILESTONE : defines
+    MILESTONE ||--o{ MILESTONE_SUBMISSION : receives
+    FACULTY_PROFILE o|--o{ MILESTONE_SUBMISSION : reviews
+
+    STUDENT_PROFILE {
+        bigint id PK
+        bigint user_id FK
+        varchar student_id UK
+        varchar course
+        smallint year_level
+    }
+    FACULTY_PROFILE {
+        bigint id PK
+        bigint user_id FK
+        varchar employee_id UK
+        varchar department
+    }
+    INTERNSHIP {
+        bigint id PK
+        bigint student_id FK
+        bigint faculty_supervisor_id FK
+        decimal required_hours
+        date start_date
+        date end_date
+        varchar status
+    }
+    ATTENDANCE_RECORD {
+        bigint id PK
+        bigint internship_id FK
+        date date
+        time time_in
+        time time_out
+    }
+    DAILY_LOG {
+        bigint id PK
+        bigint internship_id FK
+        bigint reviewed_by_id FK
+        date date
+        decimal hours_worked
+        varchar status
+    }
+    WEEKLY_REPORT {
+        bigint id PK
+        bigint internship_id FK
+        bigint reviewed_by_id FK
+        date week_start
+        date week_end
+        varchar status
+    }
+    MILESTONE {
+        bigint id PK
+        bigint internship_id FK
+        date due_date
+    }
+    MILESTONE_SUBMISSION {
+        bigint id PK
+        bigint milestone_id FK
+        bigint reviewed_by_id FK
+        decimal score
+        varchar status
+    }

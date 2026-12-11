@@ -4,14 +4,15 @@
 {% block title %}Faculty Weekly Reports{% endblock %}
 
 {% block content %}
-<div class="container mt-4">
-
-    <h2>Weekly Report Reviews</h2>
-    <p class="text-muted">
+<section class="page-heading">
+    <p class="eyebrow mb-1">FACULTY ADVISOR</p>
+    <h1 class="h2 mb-1">Weekly Report Reviews</h1>
+    <p class="mb-0">
         Review and evaluate weekly reports submitted by your assigned OJT students.
     </p>
+</section>
 
-    <div class="card shadow-sm">
+    <div class="card">
         <div class="card-body">
 
             {% if reports %}
@@ -48,13 +49,12 @@
                             {{ report.status }}
                         </p>
 
-                        <a href="{{ report.report_file.url }}"
-                           target="_blank"
+                        <a href="{% url 'download_weekly_report' report.id %}"
                            class="btn btn-outline-primary btn-sm mb-3">
-                            View PDF Report
+                            Download PDF Report
                         </a>
 
-                        <form method="POST">
+                        <form method="POST" data-validate novalidate>
                             {% csrf_token %}
 
                             <input type="hidden"
@@ -119,5 +119,4 @@
         Back to Faculty Dashboard
     </a>
 
-</div>
 {% endblock %}

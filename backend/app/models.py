@@ -112,6 +112,12 @@ class AttendanceRecord(models.Model):
 
 # 5. DAILY LOG
 class DailyLog(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "Pending", "Pending Review"
+        APPROVED = "Approved", "Approved"
+        REVISION = "Revision", "Needs Revision"
+        REJECTED = "Rejected", "Rejected"
+
     internship = models.ForeignKey(
         Internship,
         on_delete=models.CASCADE,
@@ -126,9 +132,28 @@ class DailyLog(models.Model):
         decimal_places=2,
         validators=[MinValueValidator(0)]
     )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING
+    )
+    faculty_feedback = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        FacultyProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_daily_logs"
+    )
 
     class Meta:
         ordering = ["-date"]
+        indexes = [
+            models.Index(
+                fields=["internship", "status", "date"],
+                name="dlog_int_stat_date_idx",
+            ),
+        ]
 
     def __str__(self):
         return f"Daily Log - {self.internship.student} - {self.date}"
@@ -168,6 +193,12 @@ class WeeklyReport(models.Model):
 
     class Meta:
         ordering = ["-submitted_at"]
+        indexes = [
+            models.Index(
+                fields=["internship", "status", "submitted_at"],
+                name="wrep_int_stat_sub_idx",
+            ),
+        ]
 
     def __str__(self):
         return f"Weekly Report - {self.internship.student} - {self.week_start}"
@@ -230,6 +261,35 @@ class MilestoneSubmission(models.Model):
 
     class Meta:
         ordering = ["-submitted_at"]
+        indexes = [
+            models.Index(
+                fields=["milestone", "status"],
+                name="msub_milestone_status_idx",
+            ),
+        ]
 
     def __str__(self):
         return f"Submission - {self.milestone.title}"
+
+
+class AuditLog(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="ojt_audit_events",
+    )
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    action = models.CharField(max_length=64)
+    target = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["action", "created_at"], name="audit_action_created_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.action} at {self.created_at}"
