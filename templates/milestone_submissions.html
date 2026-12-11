@@ -1,0 +1,112 @@
+
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+
+    <h2>Milestone Submissions</h2>
+    <p>View your assigned OJT milestones and submit your requirements.</p>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-info">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="card p-4 mb-4">
+        <h4>Assigned Milestones</h4>
+
+        {% for milestone in milestones %}
+            <div class="border rounded p-3 mb-3">
+                <h5>{{ milestone.title }}</h5>
+                <p>{{ milestone.description }}</p>
+                <p>
+                    <strong>Due Date:</strong>
+                    {{ milestone.due_date }}
+                </p>
+
+                <form method="POST" enctype="multipart/form-data">
+                    {% csrf_token %}
+
+                    <input
+                        type="hidden"
+                        name="milestone_id"
+                        value="{{ milestone.id }}"
+                    >
+
+                    <div class="mb-3">
+                        {{ form.submission_file.label_tag }}
+                        {{ form.submission_file }}
+                        {% for error in form.submission_file.errors %}
+                            <div class="text-danger">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        Submit Requirement
+                    </button>
+                </form>
+            </div>
+        {% empty %}
+            <p>No milestones have been assigned yet.</p>
+        {% endfor %}
+    </div>
+
+    <div class="card p-4">
+        <h4>Submission History</h4>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped">
+                <thead>
+                    <tr>
+                        <th>Milestone</th>
+                        <th>Submitted File</th>
+                        <th>Date Submitted</th>
+                        <th>Status</th>
+                        <th>Score</th>
+                        <th>Faculty Feedback</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for submission in submissions %}
+                    <tr>
+                        <td>{{ submission.milestone.title }}</td>
+                        <td>
+                            {% if submission.submission_file %}
+                                <a href="{{ submission.submission_file.url }}" target="_blank">
+                                    View File
+                                </a>
+                            {% else %}
+                                No file
+                            {% endif %}
+                        </td>
+                        <td>{{ submission.submitted_at }}</td>
+                        <td>{{ submission.status }}</td>
+                        <td>
+                            {% if submission.score != None %}
+                                {{ submission.score }}
+                            {% else %}
+                                Not graded
+                            {% endif %}
+                        </td>
+                        <td>
+                            {{ submission.faculty_feedback|default:"No feedback yet." }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center">
+                            No submissions yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

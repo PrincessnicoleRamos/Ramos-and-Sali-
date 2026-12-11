@@ -1,0 +1,68 @@
+
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>Weekly Report Submission</h2>
+    <p>Upload your weekly OJT accomplishment report in PDF format.</p>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-info">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="card p-4 mb-4">
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            {{ form.as_p }}
+
+            <button type="submit" class="btn btn-primary">
+                Submit Weekly Report
+            </button>
+        </form>
+    </div>
+
+    <h4>Submitted Reports</h4>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped">
+            <thead>
+                <tr>
+                    <th>Week Start</th>
+                    <th>Week End</th>
+                    <th>Report</th>
+                    <th>Status</th>
+                    <th>Submitted At</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for report in reports %}
+                <tr>
+                    <td>{{ report.week_start }}</td>
+                    <td>{{ report.week_end }}</td>
+                    <td>
+                        {% if report.report_file %}
+                            <a href="{{ report.report_file.url }}" target="_blank">
+                                View PDF
+                            </a>
+                        {% else %}
+                            No file
+                        {% endif %}
+                    </td>
+                    <td>{{ report.status }}</td>
+                    <td>{{ report.submitted_at }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center">
+                        No reports submitted yet.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

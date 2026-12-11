@@ -1,0 +1,97 @@
+
+{% extends "base.html" %}
+
+{% block title %}Daily Task Logs | OJT Manager{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+
+    <h2>Daily Task Logs</h2>
+    <p>Record your daily internship activities and learning experiences.</p>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-info">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="card p-4 mb-4">
+        <h5 class="mb-3">Submit Daily Log</h5>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            <div class="mb-3">
+                <label class="form-label">Date</label>
+                {{ form.date }}
+                {{ form.date.errors }}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Tasks Completed</label>
+                {{ form.tasks_completed }}
+                {{ form.tasks_completed.errors }}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Challenges Encountered</label>
+                {{ form.challenges }}
+                {{ form.challenges.errors }}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">What I Learned</label>
+                {{ form.learnings }}
+                {{ form.learnings.errors }}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Hours Worked</label>
+                {{ form.hours_worked }}
+                {{ form.hours_worked.errors }}
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                Submit Daily Log
+            </button>
+        </form>
+    </div>
+
+    <div class="card p-4">
+        <h5 class="mb-3">Daily Log History</h5>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Tasks Completed</th>
+                        <th>Challenges</th>
+                        <th>Learnings</th>
+                        <th>Hours Worked</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td>{{ log.date }}</td>
+                        <td>{{ log.tasks_completed }}</td>
+                        <td>{{ log.challenges|default:"-" }}</td>
+                        <td>{{ log.learnings|default:"-" }}</td>
+                        <td>{{ log.hours_worked }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center">
+                            No daily logs submitted yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

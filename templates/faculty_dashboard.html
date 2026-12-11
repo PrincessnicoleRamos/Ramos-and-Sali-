@@ -1,0 +1,139 @@
+
+{% extends "base.html" %}
+
+{% block title %}Faculty Dashboard{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+
+    <h2 class="mb-2">Faculty Dashboard</h2>
+    <p class="text-muted">Monitor your assigned OJT students and submissions.</p>
+
+    <!-- Dashboard Summary -->
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Students</h6>
+                    <h2>{{ total_students }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-muted">Pending Weekly Reports</h6>
+                    <h2>{{ pending_reports }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h6 class="text-muted">Pending Milestone Submissions</h6>
+                    <h2>{{ pending_submissions }}</h2>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Assigned Students -->
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <h5 class="mb-0">Assigned OJT Students</h5>
+        </div>
+
+        <div class="card-body">
+
+            {% if internships %}
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Student ID</th>
+                                <th>Student Name</th>
+                                <th>Company</th>
+                                <th>Required Hours</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for internship in internships %}
+                                <tr>
+                                    <td>{{ internship.student.student_id }}</td>
+                                    <td>
+                                        {{ internship.student.user.get_full_name|default:internship.student.user.username }}
+                                    </td>
+                                    <td>{{ internship.company_name }}</td>
+                                    <td>{{ internship.required_hours }}</td>
+                                    <td>{{ internship.status }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="text-muted mb-0">
+                    No students have been assigned to you yet.
+                </p>
+            {% endif %}
+
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+
+@login_required
+def faculty_weekly_reports(request):
+    try:
+        faculty = FacultyProfile.objects.get(user=request.user)
+    except FacultyProfile.DoesNotExist:
+        messages.error(request, "Faculty profile not found.")
+        return redirect("home")
+
+    reports = WeeklyReport.objects.filter(
+        internship__faculty_supervisor=faculty
+    ).select_related(
+        "internship__student__user"
+    ).order_by("-submitted_at")
+
+    if request.method == "POST":
+        report_id = request.POST.get("report_id")
+
+        report = reports.filter(id=report_id).first()
+
+        if not report:
+            messages.error(request, "Weekly report not found.")
+            return redirect("faculty_weekly_reports")
+
+        status = request.POST.get("status")
+        feedback = request.POST.get("faculty_feedback", "").strip()
+
+        allowed_statuses = [
+            WeeklyReport.Status.APPROVED,
+            WeeklyReport.Status.REVISION,
+            WeeklyReport.Status.REJECTED,
+        ]
+
+        if status not in allowed_statuses:
+            messages.error(request, "Invalid review status.")
+            return redirect("faculty_weekly_reports")
+
+        report.status = status
+        report.faculty_feedback = feedback
+        report.reviewed_by = faculty
+        report.save()
+
+        messages.success(request, "Weekly report reviewed successfully.")
+        return redirect("faculty_weekly_reports")
+
+    return render(request, "faculty_weekly_reports.html", {
+        "reports": reports,
+    })

@@ -1,0 +1,81 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>OJT Attendance</h2>
+    <p>Record your daily internship attendance.</p>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-info">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="card p-4 mb-4">
+        <h5>Today's Attendance</h5>
+        <p><strong>Date:</strong> {% now "F d, Y" %}</p>
+
+        <p>
+            <strong>Time In:</strong>
+            {{ record.time_in|default:"Not recorded" }}
+        </p>
+
+        <p>
+            <strong>Time Out:</strong>
+            {{ record.time_out|default:"Not recorded" }}
+        </p>
+
+        <form method="POST">
+            {% csrf_token %}
+            <button type="submit" name="action" value="time_in"
+                    class="btn btn-success"
+                    {% if record.time_in %}disabled{% endif %}>
+                Time In
+            </button>
+
+            <button type="submit" name="action" value="time_out"
+                    class="btn btn-danger"
+                    {% if not record.time_in or record.time_out %}disabled{% endif %}>
+                Time Out
+            </button>
+        </form>
+    </div>
+
+    <div class="card p-4 mb-4">
+        <h5>Total Completed OJT Hours</h5>
+        <h2>{{ total_hours }} hours</h2>
+    </div>
+
+    <div class="card p-4">
+        <h5>Attendance History</h5>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-striped">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Time In</th>
+                        <th>Time Out</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in records %}
+                    <tr>
+                        <td>{{ item.date }}</td>
+                        <td>{{ item.time_in|default:"-" }}</td>
+                        <td>{{ item.time_out|default:"-" }}</td>
+                        <td>{{ item.status }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4">No attendance records yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
